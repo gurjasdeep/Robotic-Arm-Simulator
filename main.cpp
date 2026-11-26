@@ -1,7 +1,7 @@
 #include <iostream>
-#include <math.h>
+#include <math.h> // trigno functions
 #include <algorithm> // max and min
-
+#include <stdexcept> // throw errors
 #include <iomanip> // set precision for cout
 
 const double PI = 3.14159265359; 
@@ -12,8 +12,13 @@ double toDeg(double angleRadians);
 bool inverseKinematics(double linkLength1, double linkLength2, double x, double y, double &theta1a, double &theta2a, double &theta1b, double &theta2b);
 void forwardKinematics(double linkLength1, double linkLength2, double &x, double &y, double theta1, double theta2);
 
+void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2);
+
+std::vector<std::vector<double>> fixedCountInterpolate(const std::vector<double>& start, const std::vector<double>& end, int segment_size);
+
 void forwardDebugOutput();
 void inverseDebugOutput();
+void fCInterpolateDebugOutput(); 
 
 const double EPSILON = 1e-9;
 
@@ -25,7 +30,7 @@ int main() {
 	char option = '\0';
 
 	while (option != 'q'){
-		std::cout << "\n\nWelcome to Robot Arm Simulator version alpha\n1. Forward Kinematics\n2. Inverse Kinematics\nq - quit.\n>>" ;
+		std::cout << "\n\nWelcome to Robot Arm Simulator version alpha\n1. Forward Kinematics\n2. Inverse Kinematics\n3. Fixed Count Interpolate\nq - quit.\n>>" ;
 		std::cin >> option;
 		switch (option){
 			case '1':
@@ -33,6 +38,10 @@ int main() {
 				break;
 			case '2':
 				inverseDebugOutput();
+				break;
+			case '3':
+				fCInterpolateDebugOutput();
+				break;
 		}
 	}
 
@@ -130,6 +139,77 @@ bool inverseKinematics(double linkLength1, double linkLength2, double x, double 
 	}
 }
 
+void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2){
+	// Generate points between start and end,
+	// Calculate IK for every point
+	// choose elbow config closest to prev join config
+	// store points in array/vector
+	// detect if any point is unreachable
+	// print generated traj.
 	
+}
 
+std::vector<std::vector<double>> fixedCountInterpolate(const std::vector<double>& start, const std::vector<double>& end, int segment_size){
+	if (start.size() != end.size()){
+		throw std::invalid_argument("start and end vectors are of different dimensions!");
 
+	}
+	if (segment_size < 1){
+		throw std::invalid_argument("Segment Size must be atleast 1");
+	}
+	uint8_t dimension_count = start.size();
+	std::vector<std::vector<double>> points(segment_size+1, std::vector<double>(start.size()));
+	double t = 0.0;
+
+	for (int i = 0; i <= segment_size;i++){
+		
+		t = static_cast<double>(i) / segment_size;
+
+		for (int d = 0; d < dimension_count; d++){
+
+			points[i][d] = start[d] + t*(end[d] - start[d]);
+
+		}
+
+		
+	}
+	return points;
+}
+
+void fCInterpolateDebugOutput(){
+	int dimensions = 0;
+	std::cout << "How many dimensions? - ";
+	std::cin >> dimensions;
+
+	std::cout << "Ok " << dimensions << " Dimensions\n";
+
+	std::vector<double> start;
+	std::vector<double> end;
+	
+	double coord;
+	for (int i = 0; i < dimensions; i++){
+		std::cout << "Dimension " << i+1 << " Start Coordinate:";
+		std::cin >> coord;
+		start.push_back(coord);
+	}
+	for (int i = 0; i < dimensions; i++ ){
+		std::cout << "Dimension " << i+1 << " End Coordinate:";
+		std::cin >> coord;
+		end.push_back(coord);
+	}
+	
+	int segment_size;
+
+	std::cout << "Segment Size? - ";
+	std::cin >> segment_size;
+
+	std::vector<std::vector<double>> points = fixedCountInterpolate(start, end, segment_size);
+
+	for (int point = 0; point < points.size(); point++){
+		std::cout << "Point " << point+1 << ": { ";
+		for (int d = 0; d < dimensions; d++){
+			std::cout << points[point][d] << " ";
+		}
+		std::cout << "}\n";
+	}
+}
