@@ -1,10 +1,15 @@
 #include <iostream>
+#include <vector>
 #include <math.h> // trigno functions
 #include <algorithm> // max and min
 #include <stdexcept> // throw errors
+#include <variant> // use variant in parameter
 #include <iomanip> // set precision for cout
 
-const double PI = 3.14159265359; 
+enum class InterpolateMode {
+	FIXED_COUNT,
+	FIXED_STEP
+};
 
 double toRad(double angleDegrees);
 double toDeg(double angleRadians);
@@ -14,14 +19,16 @@ void forwardKinematics(double linkLength1, double linkLength2, double &x, double
 
 void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2);
 
-std::vector<std::vector<double>> fixedCountInterpolate(const std::vector<double>& start, const std::vector<double>& end, int segment_size);
+double calcDistance(std::vector<double>& start, std::vector<double>& end);
+
+std::vector<std::vector<double>> interpolate(const std::vector<double>& start, const std::vector<double>& end, InterpolateMode mode, std::variant<int, double> parameter);
 
 void forwardDebugOutput();
 void inverseDebugOutput();
-void fCInterpolateDebugOutput(); 
+void interpolateDebugOutput(); 
 
 const double EPSILON = 1e-9;
-
+const double PI = 3.14159265359; 
 
 
 
@@ -40,7 +47,7 @@ int main() {
 				inverseDebugOutput();
 				break;
 			case '3':
-				fCInterpolateDebugOutput();
+				interpolateDebugOutput();
 				break;
 		}
 	}
@@ -141,6 +148,7 @@ bool inverseKinematics(double linkLength1, double linkLength2, double x, double 
 
 void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2){
 	// Generate points between start and end,
+	std::vector<std::vector<double>> points;
 	// Calculate IK for every point
 	// choose elbow config closest to prev join config
 	// store points in array/vector
@@ -149,21 +157,52 @@ void linearTrajectory(double startX, double startY, double endX, double endY, do
 	
 }
 
-std::vector<std::vector<double>> fixedCountInterpolate(const std::vector<double>& start, const std::vector<double>& end, int segment_size){
+std::vector<std::vector<double>> interpolate(const std::vector<double>& start, const std::vector<double>& end, InterpolateMode mode, std::variant<int, double> parameter){
 	if (start.size() != end.size()){
 		throw std::invalid_argument("start and end vectors are of different dimensions!");
 
 	}
-	if (segment_size < 1){
-		throw std::invalid_argument("Segment Size must be atleast 1");
+	
+	int* segment_size;
+
+	if (mode==InterpolateMode::FIXED_STEP){
+		double* step_size = std::get_if<double>(&parameter);
+		if (step_size == nullptr){
+			throw std::invalid_argument("Expected double step size");
+		}
+		if (step_size <= 0){
+			throw std::invalid_argument("Step size should be more than 0");
+		}
+
+
+		double distance = calcDistance(start, end);
+		
+		
+		
+		*segment_size = distance / *step_size;
+
+	} else if (mode==InterpolateMode::FIXED_COUNT){
+		segment_size = std::get_if<int>(&parameter);
+		if (segment_size == nullptr){
+			throw std::invalid_argument("Expected int segment size");
+		}
+		if (segment_size 
+
 	}
+	else {
+		throw std::invalid_argument("invalid Interpolate Mode");
+	}
+
+	
+
+
 	uint8_t dimension_count = start.size();
-	std::vector<std::vector<double>> points(segment_size+1, std::vector<double>(start.size()));
+	std::vector<std::vector<double>> points(*segment_size+1, std::vector<double>(start.size()));
 	double t = 0.0;
 
-	for (int i = 0; i <= segment_size;i++){
+	for (int i = 0; i <= *segment_size;i++){
 		
-		t = static_cast<double>(i) / segment_size;
+		t = static_cast<double>(i) / *segment_size;
 
 		for (int d = 0; d < dimension_count; d++){
 
@@ -176,8 +215,8 @@ std::vector<std::vector<double>> fixedCountInterpolate(const std::vector<double>
 	return points;
 }
 
-void fCInterpolateDebugOutput(){
-	int dimensions = 0;
+void interpolateDebugOutput(){
+	size_t dimensions = 0;
 	std::cout << "How many dimensions? - ";
 	std::cin >> dimensions;
 
@@ -203,7 +242,7 @@ void fCInterpolateDebugOutput(){
 	std::cout << "Segment Size? - ";
 	std::cin >> segment_size;
 
-	std::vector<std::vector<double>> points = fixedCountInterpolate(start, end, segment_size);
+	std::vector<std::vector<double>> points = interpolate(start, end, segment_size);
 
 	for (int point = 0; point < points.size(); point++){
 		std::cout << "Point " << point+1 << ": { ";
@@ -213,3 +252,21 @@ void fCInterpolateDebugOutput(){
 		std::cout << "}\n";
 	}
 }
+
+double calcDistance(const std::vector<double>& start, const std::vector<double>& end){
+
+	if (start.size() != end.size()){
+		throw std::invalid_argument("Start and end are not of the same size!");
+	}
+
+	size_t d = start.size();
+	double distanceSq = 0;
+
+	for (int i = 0; i < d; i++){
+		distanceSq += (end[i] - start[i]) * (end[i] - start[i]);
+	}
+
+	return sqrt(distanceSq);
+
+}
+
