@@ -6,6 +6,9 @@
 #include <variant> // use variant in parameter
 #include <iomanip> // set precision for cout
 
+using Point = std::vector<double>;
+using Points = std::vector<Point>;
+
 enum class InterpolateMode {
 	FIXED_COUNT,
 	FIXED_STEP
@@ -19,9 +22,9 @@ void forwardKinematics(double linkLength1, double linkLength2, double &x, double
 
 void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2);
 
-double calcDistance(const std::vector<double>& start, const std::vector<double>& end);
+double calcDistance(const Point& start, const Point& end);
 
-std::vector<std::vector<double>> interpolate(const std::vector<double>& start, const std::vector<double>& end, InterpolateMode mode, std::variant<int, double> parameter);
+Points interpolate(const Point& start, const Point& end, InterpolateMode mode, std::variant<int, double> parameter);
 
 void forwardDebugOutput();
 void inverseDebugOutput();
@@ -29,7 +32,6 @@ void interpolateDebugOutput(InterpolateMode mode);
 
 const double EPSILON = 1e-9;
 const double PI = 3.14159265359; 
-
 
 
 int main() {
@@ -151,7 +153,7 @@ bool inverseKinematics(double linkLength1, double linkLength2, double x, double 
 
 void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2){
 	// Generate points between start and end,
-	std::vector<std::vector<double>> points;
+	Points points;
 	// Calculate IK for every point
 	// choose elbow config closest to prev join config
 	// store points in array/vector
@@ -160,7 +162,7 @@ void linearTrajectory(double startX, double startY, double endX, double endY, do
 	
 }
 
-std::vector<std::vector<double>> interpolate(const std::vector<double>& start, const std::vector<double>& end, InterpolateMode mode, std::variant<int, double> parameter){
+Points interpolate(const Point& start, const Point& end, InterpolateMode mode, std::variant<int, double> parameter){
 	if (start.size() != end.size()){
 		throw std::invalid_argument("start and end vectors are of different dimensions!");
 
@@ -203,7 +205,7 @@ std::vector<std::vector<double>> interpolate(const std::vector<double>& start, c
 
 
 	uint8_t dimension_count = start.size();
-	std::vector<std::vector<double>> points(segment_size+1, std::vector<double>(start.size()));
+	Points points(segment_size+1, std::vector<double>(start.size()));
 	double t = 0.0;
 
 	for (int i = 0; i <= segment_size;i++){
@@ -225,6 +227,11 @@ void interpolateDebugOutput(InterpolateMode mode){
 	size_t dimensions = 0;
 	std::cout << "How many dimensions? - ";
 	std::cin >> dimensions;
+	
+	if (dimensions <= 0){
+		std::cout << "Dimension cout should be more than 0\n";
+		return;
+	}
 
 	std::cout << "Ok " << dimensions << " Dimensions\n";
 
