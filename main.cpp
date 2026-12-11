@@ -19,13 +19,13 @@ void forwardKinematics(double linkLength1, double linkLength2, double &x, double
 
 void linearTrajectory(double startX, double startY, double endX, double endY, double L1, double L2);
 
-double calcDistance(std::vector<double>& start, std::vector<double>& end);
+double calcDistance(const std::vector<double>& start, const std::vector<double>& end);
 
 std::vector<std::vector<double>> interpolate(const std::vector<double>& start, const std::vector<double>& end, InterpolateMode mode, std::variant<int, double> parameter);
 
 void forwardDebugOutput();
 void inverseDebugOutput();
-void interpolateDebugOutput(); 
+void interpolateDebugOutput(InterpolateMode mode); 
 
 const double EPSILON = 1e-9;
 const double PI = 3.14159265359; 
@@ -37,7 +37,7 @@ int main() {
 	char option = '\0';
 
 	while (option != 'q'){
-		std::cout << "\n\nWelcome to Robot Arm Simulator version alpha\n1. Forward Kinematics\n2. Inverse Kinematics\n3. Fixed Count Interpolate\nq - quit.\n>>" ;
+		std::cout << "\n\nWelcome to Robot Arm Simulator version alpha\n1. Forward Kinematics\n2. Inverse Kinematics\n3. Fixed Count Interpolate\n4. Fixed Step Interpolate\nq - quit.\n>>" ;
 		std::cin >> option;
 		switch (option){
 			case '1':
@@ -47,7 +47,10 @@ int main() {
 				inverseDebugOutput();
 				break;
 			case '3':
-				interpolateDebugOutput();
+				interpolateDebugOutput(InterpolateMode::FIXED_COUNT);
+				break;
+			case '4':
+				interpolateDebugOutput(InterpolateMode::FIXED_STEP);
 				break;
 		}
 	}
@@ -162,32 +165,35 @@ std::vector<std::vector<double>> interpolate(const std::vector<double>& start, c
 		throw std::invalid_argument("start and end vectors are of different dimensions!");
 
 	}
-	
-	int* segment_size;
+	int segment_size = 0;
 
 	if (mode==InterpolateMode::FIXED_STEP){
+		std::cout << "getting stepsize from parameter\n";
 		double* step_size = std::get_if<double>(&parameter);
 		if (step_size == nullptr){
 			throw std::invalid_argument("Expected double step size");
 		}
-		if (step_size <= 0){
+		std::cout << "Step size is not null pointer\n";
+		if (*step_size <= 0){
 			throw std::invalid_argument("Step size should be more than 0");
 		}
+		std::cout << "Step size is " << *step_size << "\n";
 
 
 		double distance = calcDistance(start, end);
 		
+		std::cout << "calcuated distance " << distance << "\n";
 		
-		
-		*segment_size = distance / *step_size;
+		segment_size = distance / *step_size;
 
+		std::cout << "Calculated Segment size " << segment_size << " With ste p size set as " << *step_size << "\n";
 	} else if (mode==InterpolateMode::FIXED_COUNT){
-		segment_size = std::get_if<int>(&parameter);
-		if (segment_size == nullptr){
+		int *segment_size_ptr;
+		segment_size_ptr = std::get_if<int>(&parameter);
+		if (segment_size_ptr == nullptr){
 			throw std::invalid_argument("Expected int segment size");
 		}
-		if (segment_size 
-
+		segment_size = *segment_size_ptr;
 	}
 	else {
 		throw std::invalid_argument("invalid Interpolate Mode");
@@ -197,12 +203,12 @@ std::vector<std::vector<double>> interpolate(const std::vector<double>& start, c
 
 
 	uint8_t dimension_count = start.size();
-	std::vector<std::vector<double>> points(*segment_size+1, std::vector<double>(start.size()));
+	std::vector<std::vector<double>> points(segment_size+1, std::vector<double>(start.size()));
 	double t = 0.0;
 
-	for (int i = 0; i <= *segment_size;i++){
+	for (int i = 0; i <= segment_size;i++){
 		
-		t = static_cast<double>(i) / *segment_size;
+		t = static_cast<double>(i) / segment_size;
 
 		for (int d = 0; d < dimension_count; d++){
 
@@ -215,7 +221,7 @@ std::vector<std::vector<double>> interpolate(const std::vector<double>& start, c
 	return points;
 }
 
-void interpolateDebugOutput(){
+void interpolateDebugOutput(InterpolateMode mode){
 	size_t dimensions = 0;
 	std::cout << "How many dimensions? - ";
 	std::cin >> dimensions;
@@ -238,12 +244,20 @@ void interpolateDebugOutput(){
 	}
 	
 	int segment_size;
+	double step_size;
+	std::vector<std::vector<double>> points;
+	if (mode == InterpolateMode::FIXED_COUNT){
+		std::cout << "Segment Size? - ";
+		std::cin >> segment_size;
 
-	std::cout << "Segment Size? - ";
-	std::cin >> segment_size;
+	points = interpolate(start, end, InterpolateMode::FIXED_COUNT, segment_size);
+	}
+	else if (mode == InterpolateMode::FIXED_STEP){
+		std::cout << "Step Size? - ";
+		std::cin >> step_size;
 
-	std::vector<std::vector<double>> points = interpolate(start, end, segment_size);
-
+		points = interpolate(start, end, InterpolateMode::FIXED_STEP, step_size);
+	}
 	for (int point = 0; point < points.size(); point++){
 		std::cout << "Point " << point+1 << ": { ";
 		for (int d = 0; d < dimensions; d++){
